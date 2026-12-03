@@ -5,6 +5,8 @@ My Signet persona) over Nostr relays, keeps a session that holds no connect
 secret, and then asks the signer for its public key or for a signature. The
 app never holds the signer's key.
 
+**Needs:** Rust with the tokio time driver. Nostr relays and a remote signer (such as My Signet) that holds the key. No money.
+
 This crate replaces `signet-nip46-client` 0.1, which wrapped rust-nostr's
 `NostrConnect` and ran its own relay pool. This version sends and receives
 over the `Relay` trait of [`fray-relay-client`](https://github.com/forgesworn/fray-relay-client),

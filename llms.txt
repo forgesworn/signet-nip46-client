@@ -2,6 +2,8 @@
 
 > Rust NIP-46 remote-signer client with bunker and Nostr Connect pairing, persisted sessions and checked signing requests.
 
+Needs: Rust with the tokio time driver. Nostr relays and a remote signer (such as My Signet) that holds the key. No money.
+
 ## Documentation
 
 - [Rust integration](https://github.com/forgesworn/signet-nip46-client/blob/main/README.md): Pairing flows, requirements for the calling application and the session contract.
