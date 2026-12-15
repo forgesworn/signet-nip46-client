@@ -12,7 +12,7 @@ repository = "https://github.com/forgesworn/signet-nip46-client"
 fray-relay-client = { git = "https://github.com/forgesworn/fray-relay-client", rev = "7b2243046a01814ad4ad8797ce563425dbcd9011" }
 getrandom = "0.3"
 hex = "0.4"
-nostr = { version = "=0.44.8", features = ["nip44"] }
+nostr = { version = "=0.45.10", features = ["nip44"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 subtle = "2"
