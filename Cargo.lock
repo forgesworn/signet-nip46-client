@@ -912,7 +912,7 @@ name = "signet-nip46-client"
 version = "0.2.0"
 dependencies = [
  "fray-relay-client",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "hex",
  "nostr",
  "serde",
