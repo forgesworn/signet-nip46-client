@@ -299,7 +299,7 @@ dependencies = [
 [[package]]
 name = "fray-relay-client"
 version = "0.1.0"
-source = "git+https://github.com/forgesworn/fray-relay-client?rev=7b44e961abba0fa3119fde3b0fac33bee591c074#7b44e961abba0fa3119fde3b0fac33bee591c074"
+source = "git+https://github.com/forgesworn/fray-relay-client?rev=60074b4e0d19cec804ebb230058e148da9f3e479#60074b4e0d19cec804ebb230058e148da9f3e479"
 dependencies = [
  "fray-relays",
  "futures-util",
