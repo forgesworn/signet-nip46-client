@@ -9,8 +9,8 @@ authors = ["decented"]
 repository = "https://github.com/forgesworn/signet-nip46-client"
 
 [dependencies]
-fray-relay-client = { git = "https://github.com/forgesworn/fray-relay-client", rev = "60074b4e0d19cec804ebb230058e148da9f3e479" }
-getrandom = "0.3"
+fray-relay-client = { git = "https://github.com/forgesworn/fray-relay-client", rev = "788d4084532f00b324e011e1da22d2b9d708f1ee" }
+getrandom = "0.4"
 hex = "0.4"
 nostr = { version = "=0.45.11", features = ["nip44", "os-rng"] }
 serde = { version = "1", features = ["derive"] }
