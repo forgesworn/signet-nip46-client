@@ -23,6 +23,8 @@ use serde_json::json;
 
 use fray_relay_client::{Relay, RelayMsg, Subscription};
 
+mod strict_hex;
+
 /// Errors from pairing, restoring, or a request to the signer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
@@ -431,8 +433,8 @@ impl RemoteSigner {
     ) -> Result<RemoteSigner, Error> {
         let sk = nostr::prelude::SecretKey::from_hex(&session.app_secret_key)
             .map_err(|e| Error::Key(e.to_string()))?;
-        let remote =
-            PublicKey::from_hex(&session.remote_signer).map_err(|e| Error::Uri(e.to_string()))?;
+        let remote = strict_hex::public_key(&session.remote_signer)
+            .ok_or_else(|| Error::Uri("the stored signer key is not 64 hex digits".into()))?;
         Ok(RemoteSigner {
             app_keys: Keys::new(sk),
             remote,
@@ -577,8 +579,8 @@ impl RemoteSigner {
     /// [`RemoteSigner::sign_event`]) before trusting it.
     pub async fn get_public_key(&self) -> Result<PublicKey, Error> {
         let hex = self.request("get_public_key", Vec::new()).await?;
-        PublicKey::from_hex(hex.trim())
-            .map_err(|e| Error::Signer(format!("bad pubkey in reply: {e}")))
+        strict_hex::public_key(hex.trim())
+            .ok_or_else(|| Error::Signer("bad pubkey in reply".into()))
     }
 
     /// Ask the persona to sign `unsigned`. The reply must be a validly signed
@@ -598,8 +600,8 @@ impl RemoteSigner {
         })
         .to_string();
         let reply = self.request("sign_event", vec![template]).await?;
-        let ev: Event = serde_json::from_str(&reply)
-            .map_err(|e| Error::Signer(format!("bad event in reply: {e}")))?;
+        let ev: Event = strict_hex::event(&reply)
+            .ok_or_else(|| Error::Signer("bad event in reply".into()))?;
         check_signed(&ev, unsigned, persona)?;
         Ok(ev)
     }
@@ -1051,5 +1053,52 @@ mod tests {
         relay.publish(&reply_with_tags(&signer, &client, &[&client], &json!({"id": "c0", "result": secret}).to_string()));
         let paired = pending.await_signer(WAIT, || {}).await.unwrap();
         assert_eq!(paired.remote(), signer.public_key());
+    }
+
+    #[tokio::test]
+    async fn get_public_key_refuses_a_key_of_the_wrong_length() {
+        let pk = Keys::generate().public_key().to_hex();
+        for (reply, ok) in [
+            (pk.clone(), true),
+            (String::new(), false),
+            (pk[..62].to_string(), false),
+            (format!("{pk}ab"), false),
+        ] {
+            let net = FakeNetwork::new();
+            let signer = Keys::generate();
+            let s = signer.clone();
+            let body = reply.clone();
+            spawn_signer(&net, &signer, move |id, client| {
+                vec![reply_with_tags(&s, client, &[client], &json!({"id": id, "result": body}).to_string())]
+            });
+            let got = paired(&net, &signer).get_public_key().await;
+            assert_eq!(got.is_ok(), ok, "{reply:?}: {got:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn sign_event_refuses_an_event_with_wrong_length_hex() {
+        let persona = Keys::generate();
+        let asked = EventBuilder::new(Kind::TextNote, "hi").finalize_unsigned(persona.public_key());
+        let good = serde_json::to_value(asked.clone().finalize(&persona).unwrap()).unwrap();
+        for field in ["id", "pubkey", "sig"] {
+            let g = good[field].as_str().unwrap().to_string();
+            for bad in [g[..g.len() - 2].to_string(), format!("{g}ab")] {
+                let mut ev = good.clone();
+                ev[field] = bad.clone().into();
+                let net = FakeNetwork::new();
+                let signer = Keys::generate();
+                let s = signer.clone();
+                let body = ev.to_string();
+                spawn_signer(&net, &signer, move |id, client| {
+                    vec![reply_with_tags(&s, client, &[client], &json!({"id": id, "result": body}).to_string())]
+                });
+                assert_eq!(
+                    paired(&net, &signer).sign_event(&asked, &persona.public_key()).await,
+                    Err(Error::Signer("bad event in reply".into())),
+                    "{field} = {bad:?}"
+                );
+            }
+        }
     }
 }
