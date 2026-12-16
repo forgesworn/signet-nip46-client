@@ -16,7 +16,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nostr::nips::nip44;
-use nostr::{Event, EventBuilder, Filter, Keys, Kind, PublicKey, Tag, UnsignedEvent, Url};
+use nostr::prelude::FinalizeEvent;
+use nostr::prelude::{Event, EventBuilder, Filter, Keys, Kind, PublicKey, Tag, UnsignedEvent, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -428,7 +429,7 @@ impl RemoteSigner {
         relay: Arc<dyn Relay>,
         timeout: Duration,
     ) -> Result<RemoteSigner, Error> {
-        let sk = nostr::SecretKey::from_hex(&session.app_secret_key)
+        let sk = nostr::prelude::SecretKey::from_hex(&session.app_secret_key)
             .map_err(|e| Error::Key(e.to_string()))?;
         let remote =
             PublicKey::from_hex(&session.remote_signer).map_err(|e| Error::Uri(e.to_string()))?;
@@ -513,7 +514,7 @@ impl RemoteSigner {
         .map_err(|e| Error::Connect(e.to_string()))?;
         let event = EventBuilder::new(Kind::NostrConnect, content)
             .tag(Tag::public_key(self.remote))
-            .sign_with_keys(&self.app_keys)
+            .finalize(&self.app_keys)
             .map_err(|e| Error::Connect(e.to_string()))?;
         let mut sub = self.relay.subscribe(vec![
             reply_filter(&self.app_keys.public_key()).author(self.remote),
@@ -633,6 +634,7 @@ pub(crate) fn check_signed(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nostr::prelude::FinalizeUnsignedEvent;
     use fray_relay_client::{Connector, FakeNetwork};
 
     fn query(uri: &str) -> Vec<(String, String)> {
@@ -722,7 +724,7 @@ mod tests {
         let ct = nip44::encrypt(signer.secret_key(), to, json, nip44::Version::V2).unwrap();
         EventBuilder::new(Kind::NostrConnect, ct)
             .tag(Tag::public_key(*to))
-            .sign_with_keys(signer)
+            .finalize(signer)
             .unwrap()
     }
 
@@ -761,8 +763,8 @@ mod tests {
         let other = Keys::generate();
         let misaddressed = reply_event(&signer, &other.public_key(), r#"{"result":"x"}"#);
         assert_eq!(accept_connect_event(&misaddressed, &app, secret), None);
-        let note = EventBuilder::text_note("ack")
-            .sign_with_keys(&signer)
+        let note = EventBuilder::new(Kind::TextNote, "ack")
+            .finalize(&signer)
             .unwrap();
         assert_eq!(accept_connect_event(&note, &app, secret), None);
     }
@@ -850,18 +852,18 @@ mod tests {
         let persona = Keys::generate();
         let asked = EventBuilder::new(Kind::Custom(30420), "")
             .tag(Tag::identifier("x"))
-            .build(persona.public_key());
-        let good = asked.clone().sign_with_keys(&persona).unwrap();
+            .finalize_unsigned(persona.public_key());
+        let good = asked.clone().finalize(&persona).unwrap();
         assert!(check_signed(&good, &asked, &persona.public_key()).is_ok());
         let other = Keys::generate();
         let by_other = EventBuilder::new(Kind::Custom(30420), "")
             .tag(Tag::identifier("x"))
-            .sign_with_keys(&other)
+            .finalize(&other)
             .unwrap();
         assert!(check_signed(&by_other, &asked, &persona.public_key()).is_err());
         let changed = EventBuilder::new(Kind::Custom(30420), "")
             .tag(Tag::identifier("y"))
-            .sign_with_keys(&persona)
+            .finalize(&persona)
             .unwrap();
         assert!(check_signed(&changed, &asked, &persona.public_key()).is_err());
     }
@@ -913,7 +915,7 @@ mod tests {
         for t in tags {
             b = b.tag(Tag::public_key(**t));
         }
-        b.sign_with_keys(author).unwrap()
+        b.finalize(author).unwrap()
     }
 
     fn paired(net: &FakeNetwork, signer: &Keys) -> RemoteSigner {
